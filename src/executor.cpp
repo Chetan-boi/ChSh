@@ -1,4 +1,6 @@
 #include "executor.hpp"
+#include "error.hpp"
+#include "paths.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
@@ -39,7 +41,7 @@ namespace ShellCommands {
       prevDir = temp;
       return "Switched Dir";
     } catch (const std::exception &e) {
-      std::cout << e.what() << std::endl;
+      printError(e.what());
       return e.what();
     }
   }
@@ -49,14 +51,14 @@ namespace ShellCommands {
     pipe(fd);
     pid_t pid = fork();
     if (pid == -1) {
-      std::cout << "fork failed" << std::endl;
+      printError("fork failed");
       close(fd[1]);
       close(fd[0]);
       return 1;
     }
 
-    if (pid > 0) {
-      int status{};
+    if (pid > 0) { // parent
+      int status = 0;
 
       if (shouldSave) {
         close(fd[1]);
@@ -88,7 +90,7 @@ namespace ShellCommands {
       }
     }
 
-    if (pid == 0) {
+    if (pid == 0) { // child
       signal(SIGINT, SIG_DFL); // Kill the process not the shell
       std::vector<char *> args;
 
@@ -104,15 +106,13 @@ namespace ShellCommands {
         close(fd[1]);
         execvp(args[0], args.data());
 
-        perror("execvp");
-        std::cout << "Command Failed" << std::endl;
+        printError("Command not found: " + command[0]);
         exit(EXIT_FAILURE);
       }
 
       execvp(args[0], args.data());
 
-      perror("execvp");
-      std::cout << "Command Failed" << std::endl;
+      printError("Command not found: " + command[0]);
       exit(EXIT_FAILURE);
     }
     return 1;
@@ -130,7 +130,7 @@ namespace ShellCommands {
     }
 
     if (!outputFile.is_open()) {
-      std::cout << "Error opening file" << std::endl;
+      printError("Error opening file: " + FileName);
       return 1;
     }
     outputFile << '\n'
@@ -147,7 +147,7 @@ int executeCommand(Command &command) {
   shouldSave = false;
 
   if (command.empty()) {
-    std::cout << "Please Enter a command" << std::endl;
+    printError("Please Enter a command");
     return 1;
   }
 
@@ -175,27 +175,30 @@ int executeCommand(Command &command) {
   if (commandType == "cd") {
     if (command.size() == 1) {
       if (prevDir.empty()) {
-        std::cout << "No Prev directory Found" << std::endl;
+        printError("No Prev directory Found");
         return 1;
       }
       std::cout << ShellCommands::cd(prevDir, prevDir) << std::endl;
       return 0;
     }
 
-    if (command[1] == "~") {
-      std::cout << ShellCommands::cd("/Users/chetan", prevDir) << std::endl;
-      return 0;
+    if (command[1].starts_with('~')) {
+      command[1].replace(0,1,home);
     }
 
-    if (ShellCommands::cd(command[1], prevDir) != "Switched Dir")
+    std::string result = ShellCommands::cd(command[1], prevDir);
+    if (result != "Switched Dir") {
+      printError(result);
       return 1;
+    }
+
     return 0;
   }
 
   else if (commandType == "history") {
-    std::ifstream historyFile("/Users/chetan/.ChSh_history");
+    std::ifstream historyFile(historyPath);
     if (!historyFile.is_open()) {
-      std::cout << "Error opening history file" << std::endl;
+      printError("Error opening history file");
       return 1;
     }
     std::string line;

@@ -1,3 +1,5 @@
+#include "error.hpp"
+#include "paths.hpp"
 #include <iostream>
 #include <vector>
 #include <string>
@@ -16,7 +18,7 @@ std::ostream& operator<<(std::ostream& out,const std::vector<std::string>& arr) 
 std::string getCurrentDir() {
   std::string dir = std::filesystem::current_path();
   // std::string rootPath = "/Users/chetan/Desktop/gitgud/Cpp/Projects/Shell";
-  const std::string homePath = std::getenv("HOME");
+  const std::string homePath = home.string();
 
   // if (dir.starts_with(rootPath)) {
     // dir.replace(0,rootPath.length(),"()");
@@ -39,7 +41,10 @@ std::vector<std::string> getInput(bool prevCommandStatus) {
   if (prevCommandStatus) std::cout << "\033[0m";
 
   std::string enteredCommand;
-  std::getline(std::cin,enteredCommand);
+  if(!std::getline(std::cin,enteredCommand)) {
+      printError("\n\nFailed to get input!!");
+      std::exit(1);
+  }
 
   std::string readWord;
   std::vector<std::string> parsedCommand;
@@ -57,6 +62,9 @@ std::vector<std::string> getInput(bool prevCommandStatus) {
         parsedCommand.emplace_back(">>");
         i++;
       }
+
+      // if (c == '~')
+
       else {
         parsedCommand.emplace_back(std::string(1, c));
       }

@@ -1,3 +1,6 @@
+# Personal files
+todo.txt
+
 # Prerequisites
 *.d
 
@@ -142,3 +145,4 @@ Testing/
 .cache/
 
 
+HOW_IT_WORKS.md
