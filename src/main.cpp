@@ -1,6 +1,6 @@
 #include "lexer.hpp"
 #include "executor.hpp"
-#include "paths.hpp"
+#include "utils.hpp"
 #include <cstdlib>
 #include <vector>
 #include <iostream>

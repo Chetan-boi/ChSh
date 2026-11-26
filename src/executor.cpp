@@ -1,6 +1,5 @@
 #include "executor.hpp"
-#include "error.hpp"
-#include "paths.hpp"
+#include "utils.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
@@ -41,7 +40,6 @@ namespace ShellCommands {
       prevDir = temp;
       return "Switched Dir";
     } catch (const std::exception &e) {
-      printError(e.what());
       return e.what();
     }
   }
@@ -178,8 +176,13 @@ int executeCommand(Command &command) {
         printError("No Prev directory Found");
         return 1;
       }
-      std::cout << ShellCommands::cd(prevDir, prevDir) << std::endl;
-      return 0;
+        std::string result = ShellCommands::cd(prevDir, prevDir);
+        if (result != "Switched Dir") {
+          printError(result);
+          return 1;
+        }
+        std::cout << result;
+        return 0;
     }
 
     if (command[1].starts_with('~')) {

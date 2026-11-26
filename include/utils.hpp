@@ -1,8 +1,9 @@
 #pragma once
 #include <cstdlib>
 #include <filesystem>
+#include <iostream>
+#include <string>
 
-// Returns $HOME, or "/" if HOME isn't set (so we don't crash on nullptr).
 inline std::filesystem::path findHome() {
   const char *env = std::getenv("HOME");
   if (env == nullptr) {
@@ -11,6 +12,9 @@ inline std::filesystem::path findHome() {
   return env;
 }
 
-// `inline` = every .cpp file shares this one variable.
+inline void printError(const std::string& message) {
+    std::cerr << "\033[31m" << message << "\033[0m\n";
+}
+
 inline const std::filesystem::path home = findHome();
 inline const std::filesystem::path historyPath = home / ".ChSh_history";

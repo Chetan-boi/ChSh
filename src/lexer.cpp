@@ -1,5 +1,4 @@
-#include "error.hpp"
-#include "paths.hpp"
+#include "utils.hpp"
 #include <iostream>
 #include <vector>
 #include <string>
@@ -42,6 +41,11 @@ std::vector<std::string> getInput(bool prevCommandStatus) {
 
   std::string enteredCommand;
   if(!std::getline(std::cin,enteredCommand)) {
+      // check for EOF
+      if (std::cin.eof()) {
+          std::cout << "\n\n";
+          std::exit(0);
+      }
       printError("\n\nFailed to get input!!");
       std::exit(1);
   }
@@ -52,7 +56,9 @@ std::vector<std::string> getInput(bool prevCommandStatus) {
   for (std::size_t i{};i<enteredCommand.length()+1;i++) {
     char c = enteredCommand[i];
 
-    // Added ability to identify > and < in ls<cat.txt
+    if (c == '~' && enteredCommand[i+1] == '/')
+      readWord += home;
+
     if ((c == '<' || c == '>' || c == '|') && !isQuote) {
       if (!readWord.empty()) {
         parsedCommand.emplace_back(readWord);
@@ -62,12 +68,10 @@ std::vector<std::string> getInput(bool prevCommandStatus) {
         parsedCommand.emplace_back(">>");
         i++;
       }
-
-      // if (c == '~')
-
       else {
         parsedCommand.emplace_back(std::string(1, c));
       }
+
       continue;
     }
     
