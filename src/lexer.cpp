@@ -4,8 +4,8 @@
 #include <string>
 #include <filesystem>
 #include <cstdlib>
-// #include <optional>
-// #include <sstream>
+#include <optional>
+#include <sstream>
 
 std::ostream& operator<<(std::ostream& out,const std::vector<std::string>& arr) {
   for (auto i : arr) {
@@ -16,13 +16,7 @@ std::ostream& operator<<(std::ostream& out,const std::vector<std::string>& arr) 
 
 std::string getCurrentDir() {
   std::string dir = std::filesystem::current_path();
-  // std::string rootPath = "/Users/chetan/Desktop/gitgud/Cpp/Projects/Shell";
   const std::string homePath = home.string();
-
-  // if (dir.starts_with(rootPath)) {
-    // dir.replace(0,rootPath.length(),"()");
-    // return dir;
-  // }
 
   if (dir.starts_with(homePath)) {
     dir.replace(0,homePath.length(),"~");

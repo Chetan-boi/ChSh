@@ -23,15 +23,14 @@ std::string parsedToString(std::vector<std::string> args) {
   outFile.open(historyPath,std::ios::app);
   signal(SIGINT,SIG_IGN); // Ignore SIGINT
   while(true) {
-    std::vector<std::string> parsedCommand = getInput(prevCommandStatus);
+    ParsedCommand parsedCommand;
+    parsedCommand.args = getInput(prevCommandStatus);
 
-    int commandStatus = executeCommand(parsedCommand);
-
-    // Implement Exit in executor
+    int commandStatus = executeCommand(parsedCommand.args);
 
     if (commandStatus == 0) {
       prevCommandStatus = false;
-      outFile << parsedToString(parsedCommand) << std::endl;
+      outFile << parsedToString(parsedCommand.args) << std::endl;
       outFile.flush();
     }
     else if (commandStatus == 1) {
