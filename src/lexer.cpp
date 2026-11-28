@@ -50,7 +50,10 @@ std::vector<std::string> getInput(bool prevCommandStatus) {
   for (std::size_t i{};i<enteredCommand.length()+1;i++) {
     char c = enteredCommand[i];
 
-    if (c == '~' && enteredCommand[i+1] == '/' && !isQuote && readWord.empty()) {
+    // only expand ~ at the start of a word and only if its "~", "~/" (not ~bob)
+    char next = enteredCommand[i+1];
+    bool tildeEnds = (next == '/' || next == ' ' || next == '\0');
+    if (c == '~' && !isQuote && readWord.empty() && tildeEnds) {
       readWord += home;
       continue;
     }
