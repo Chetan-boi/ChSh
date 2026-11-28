@@ -1,26 +1,15 @@
 #include "executor.hpp"
 #include "utils.hpp"
-#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <iterator>
 #include <string>
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
 #include <csignal>
-
-// namespace {
-  // ParsedCommand parseRedirection(const std::vector<std::string>& tokens) {
-    // ParsedCommand cmd;
-    // for (size_t i = 0; i < tokens.size(); ++i) {
-
-    // }
-  // }
-// }
 
 using Command = std::vector<std::string>;
 using Output = std::string;
@@ -116,15 +105,14 @@ namespace ShellCommands {
     return 1;
 }
 
-  int writeToFile(const std::string& FileName,const std::string& op) {
+  int writeToFile(const std::string& FileName, bool appendMode) {
 
     std::ofstream outputFile;
-    if (op == ">>") {
+    if (appendMode) {
       outputFile.open(FileName,std::ios::app);
     }
-
-    else if (op == ">") {
-    outputFile.open(FileName);
+    else {
+      outputFile.open(FileName);
     }
 
     if (!outputFile.is_open()) {
@@ -140,32 +128,27 @@ namespace ShellCommands {
   }
 } // namespace ShellCommands
 
-int executeCommand(Command &command) {
+int executeCommand(ParsedCommand &parsed) {
   command_output = "";
-  shouldSave = false;
 
-  if (command.empty()) {
+  if (!parsed.error.empty()) {
+    printError(parsed.error);
+    return 1;
+  }
+
+  if (!parsed.inputFile.empty()) {
+    printError("Input redirection (<) isnt supported yet");
+    return 1;
+  }
+
+  if (parsed.args.empty()) {
     printError("Please Enter a command");
     return 1;
   }
 
-  auto found =
-      std::find_if(command.begin(), command.end(), [](const std::string &s) {
-        return s == "<" || s == ">" || s == "|" || s == ">>";
-      });
-
-  std::string op;
-  Command toRight;
-
-  if (found != command.end()) { // [ls,>,>,main.cpp]
-    shouldSave = true;
-    int pos = std::distance(command.begin(), found); // 1
-    op = command[pos];
-    Command tempToRight(command.begin() + pos + 1, command.end());
-    Command tempToLeft(command.begin(), command.begin() + pos);
-    toRight = tempToRight;
-    command = tempToLeft;
-  }
+  // only save the output if we have to write it to a file
+  shouldSave = !parsed.outputFile.empty();
+  Command &command = parsed.args;
 
   auto commandType = command[0];
   static Directory prevDir;
@@ -228,8 +211,8 @@ int executeCommand(Command &command) {
     wasSuccessfull = ShellCommands::runBinary(command);
   }
 
-  if (op == ">" || op == ">>") {
-    return ShellCommands::writeToFile(toRight[0],op);
+  if (shouldSave) {
+    return ShellCommands::writeToFile(parsed.outputFile, parsed.appendMode);
   }
 
   if (!wasSuccessfull)

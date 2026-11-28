@@ -50,8 +50,10 @@ std::vector<std::string> getInput(bool prevCommandStatus) {
   for (std::size_t i{};i<enteredCommand.length()+1;i++) {
     char c = enteredCommand[i];
 
-    if (c == '~' && enteredCommand[i+1] == '/')
+    if (c == '~' && enteredCommand[i+1] == '/' && !isQuote && readWord.empty()) {
       readWord += home;
+      continue;
+    }
 
     if ((c == '<' || c == '>' || c == '|') && !isQuote) {
       if (!readWord.empty()) {
