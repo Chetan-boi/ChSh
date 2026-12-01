@@ -12,6 +12,12 @@
 #include <csignal>
 
 using Command = std::vector<std::string>;
+
+// TODO: DO THIS
+// FIXME: Do THAT
+// NOTE: PEAK
+// HACK: HACKEDD
+
 using Output = std::string;
 using Directory = std::string;
 

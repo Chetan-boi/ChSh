@@ -2,7 +2,6 @@
 #include <string>
 #include <vector>
 
-// tokens -> ParsedCommand
 // [echo, hi, >, f.txt] -> args = [echo, hi], outputFile = f.txt
 ParsedCommand parse(const std::vector<std::string>& tokens) {
   ParsedCommand cmd;

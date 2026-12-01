@@ -5,7 +5,7 @@ failed=0
 passed=0
 
 temp_folder=$(mktemp -d)
-HOME="$temp_folder" # so tests dont wrote to my real history
+HOME="$temp_folder" # so tests dont write to my real history
 cd "$temp_folder" || exit
 
 check_status() {
@@ -33,8 +33,9 @@ echo "HELLO MY NAME IS ALSO CHETAN-BOI" >> expected.txt
 check_status ">> redirection"
 
 # ~/ (cd into a folder inside home)
-mkdir -p "$temp_folder/Projects" # HOME is the temp folder so Projects has to exist here
+mkdir -p "$temp_folder/Projects"
 printf 'cd ~/Projects\npwd > %s/chsh.txt\n' "$temp_folder" | "$curr_folder/build/ChSh" > /dev/null 2>&1
+
 # pwd -P gives the real path (on macOS /var is a shortcut to /private/var)
 (cd "$temp_folder/Projects" && pwd -P) > expected.txt
 
@@ -56,7 +57,6 @@ printf 'Total  test cases : %s\nPassed : %s\nFailed : %s\n' $((passed+failed)) $
 
 rm -rf "$temp_folder"
 
-# exit 1 if anything failed so scripts/CI know
 if ((failed > 0)); then
     exit 1
 fi
