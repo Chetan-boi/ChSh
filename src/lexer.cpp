@@ -1,13 +1,14 @@
 #include "utils.hpp"
-#include <iostream>
-#include <vector>
-#include <string>
-#include <filesystem>
 #include <cstdlib>
-#include <optional>
-#include <sstream>
+#include <filesystem>
+#include <iostream>
+#include <string>
+#include <vector>
+// #include <optional>
+// #include <sstream>
 
-std::ostream& operator<<(std::ostream& out,const std::vector<std::string>& arr) {
+std::ostream &operator<<(std::ostream &out,
+                         const std::vector<std::string> &arr) {
   for (auto i : arr) {
     out << i << '\n';
   }
@@ -19,7 +20,7 @@ std::string getCurrentDir() {
   const std::string homePath = home.string();
 
   if (dir.starts_with(homePath)) {
-    dir.replace(0,homePath.length(),"~");
+    dir.replace(0, homePath.length(), "~");
     return dir;
   }
 
@@ -27,31 +28,32 @@ std::string getCurrentDir() {
 }
 
 std::vector<std::string> getInput(bool prevCommandStatus) {
-  if (prevCommandStatus) std::cout << "\033[31m";
-  std::cout << '['
-            <<  getCurrentDir()
-            << "] >> ";
-  if (prevCommandStatus) std::cout << "\033[0m";
+  if (prevCommandStatus)
+    std::cout << "\033[31m";
+  std::cout << '[' << getCurrentDir() << "] >> ";
+  if (prevCommandStatus)
+    std::cout << "\033[0m";
 
   std::string enteredCommand;
-  if(!std::getline(std::cin,enteredCommand)) {
-      // check for EOF
-      if (std::cin.eof()) {
-          std::cout << "\n\n";
-          std::exit(0);
-      }
-      printError("\n\nFailed to get input!!");
-      std::exit(1);
+  if (!std::getline(std::cin, enteredCommand)) {
+    // check for EOF
+    if (std::cin.eof()) {
+      std::cout << "\n\n";
+      std::exit(0);
+    }
+    printError("\n\nFailed to get input!!");
+    std::exit(1);
   }
 
   std::string readWord;
   std::vector<std::string> parsedCommand;
   bool isQuote = false;
-  for (std::size_t i{};i<enteredCommand.length()+1;i++) {
+  for (std::size_t i{}; i < enteredCommand.length() + 1; i++) {
     char c = enteredCommand[i];
 
-    char next = enteredCommand[i+1];
-    bool tildeEnds = (next == '/' || next == ' ' || next == '\0'); // only if its ~ or ~/
+    char next = enteredCommand[i + 1];
+    bool tildeEnds =
+        (next == '/' || next == ' ' || next == '\0'); // only if its ~ or ~/
     if (c == '~' && !isQuote && readWord.empty() && tildeEnds) {
       readWord += home;
       continue;
@@ -62,17 +64,16 @@ std::vector<std::string> getInput(bool prevCommandStatus) {
         parsedCommand.emplace_back(readWord);
         readWord = "";
       }
-      if (c == '>' && enteredCommand[i+1] == '>') {
+      if (c == '>' && enteredCommand[i + 1] == '>') {
         parsedCommand.emplace_back(">>");
         i++;
-      }
-      else {
+      } else {
         parsedCommand.emplace_back(std::string(1, c));
       }
 
       continue;
     }
-    
+
     if ((c == ' ' || c == '\0') && !isQuote) {
       if (!readWord.empty()) {
         parsedCommand.emplace_back(readWord);
@@ -80,12 +81,13 @@ std::vector<std::string> getInput(bool prevCommandStatus) {
       }
       continue;
     }
-    if (!c) continue;
+    if (!c)
+      continue;
     if (c == '"') {
       isQuote = !isQuote;
       continue;
     }
-    readWord += c; 
+    readWord += c;
   }
 
   return parsedCommand;
