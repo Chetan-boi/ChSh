@@ -1,16 +1,15 @@
-#include "lexer.hpp"
 #include "executor.hpp"
+#include "lexer.hpp"
 #include "utils.hpp"
-#include <cstdlib>
-#include <vector>
-#include <iostream>
-#include <fstream>
 #include <csignal>
-
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <vector>
 
 std::string parsedToString(std::vector<std::string> args) {
   std::string temp;
-  for (auto i: args) {
+  for (auto i : args) {
     temp += i;
     temp += ' ';
   }
@@ -20,11 +19,11 @@ std::string parsedToString(std::vector<std::string> args) {
 [[noreturn]] int main() {
   bool prevCommandStatus = false;
   std::ofstream outFile;
-  outFile.open(historyPath,std::ios::app);
-  signal(SIGINT,SIG_IGN); // Ignore SIGINT
-  while(true) {
+  outFile.open(historyPath, std::ios::app);
+  signal(SIGINT, SIG_IGN); // Ignore SIGINT
+  while (true) {
     std::vector<std::string> tokens = getInput(prevCommandStatus); // lexer
-    ParsedCommand parsedCommand = parse(tokens); // parser
+    ParsedCommand parsedCommand = parse(tokens);                   // parser
 
     int commandStatus = executeCommand(parsedCommand); // executor
 
@@ -32,8 +31,7 @@ std::string parsedToString(std::vector<std::string> args) {
       prevCommandStatus = false;
       outFile << parsedToString(tokens) << std::endl;
       outFile.flush();
-    }
-    else if (commandStatus == 1) {
+    } else if (commandStatus == 1) {
       prevCommandStatus = true;
     }
 

@@ -2,8 +2,8 @@
 #include "utils.hpp"
 #include <csignal>
 #include <cstdlib>
+#include <fcntl.h>
 #include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string>
 #include <sys/time.h>
@@ -18,13 +18,10 @@ using Command = std::vector<std::string>;
 // NOTE: PEAK
 // HACK: HACKEDD
 
-using Output = std::string;
 using Directory = std::string;
 
-std::string command_output;
 namespace {
-bool shouldSave = false;
-bool wasSuccessfull = false;
+int openOutputFile(const std::string &outputFile, bool appendMode);
 } // namespace
 
 namespace ShellCommands {
@@ -57,10 +54,6 @@ int runBinary(const Command &command) {
       close(fd[1]);
       char buffer[4096];
       ssize_t bytesRead;
-
-      while ((bytesRead = read(fd[0], buffer, sizeof(buffer))) > 0) {
-        command_output.append(buffer, bytesRead);
-      }
 
       close(fd[0]);
       waitpid(pid, &status, 0);
@@ -124,7 +117,6 @@ int writeToFile(const std::string &FileName, bool appendMode) {
     printError("Error opening file: " + FileName);
     return 1;
   }
-  outputFile << '\n' << command_output << std::endl;
 
   outputFile.close();
   return 0;
@@ -132,7 +124,6 @@ int writeToFile(const std::string &FileName, bool appendMode) {
 } // namespace ShellCommands
 
 int executeCommand(ParsedCommand &parsed) {
-  command_output = "";
 
   if (!parsed.error.empty()) {
     printError(parsed.error);
@@ -171,10 +162,6 @@ int executeCommand(ParsedCommand &parsed) {
       return 0;
     }
 
-    if (command[1].starts_with('~')) {
-      command[1].replace(0, 1, home);
-    }
-
     std::string result = ShellCommands::cd(command[1], prevDir);
     if (result != "Switched Dir") {
       printError(result);
@@ -197,7 +184,6 @@ int executeCommand(ParsedCommand &parsed) {
     return 0;
   } else if (commandType == "pwd") {
     if (shouldSave) {
-      command_output = std::filesystem::current_path().string() + "\n";
     } else {
       std::cout << std::filesystem::current_path().string() << std::endl;
     }
