@@ -1,9 +1,12 @@
 #include "executor.hpp"
+#include "parser.hpp"
 #include "utils.hpp"
 #include <csignal>
 #include <cstdlib>
+#include <exception>
 #include <fcntl.h>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <sys/time.h>
@@ -21,105 +24,143 @@ using Command = std::vector<std::string>;
 using Directory = std::string;
 
 namespace {
-int openOutputFile(const std::string &outputFile, bool appendMode);
+int openOutputFile(const std::string &outputFile, bool appendMode) {
+  int flags = O_WRONLY | O_CREAT | (appendMode ? O_APPEND : O_TRUNC);
+  int fd = open(outputFile.c_str(), flags, 0644);
+  if (fd == -1)
+    printError("Error opening output file : " + outputFile);
+  return fd;
+}
+
+int openInputFile(const std::string &inputFile) {
+  int fd = open(inputFile.c_str(), O_RDONLY);
+  if (fd == -1) {
+    printError("Error opening input file: " + inputFile);
+  }
+  return fd;
+}
 } // namespace
 
 namespace ShellCommands {
-Output cd(const Directory dir, Directory &prevDir) {
+int cd(const Directory &dir, Directory &prevDir) {
   try {
     const auto temp = std::filesystem::current_path();
     std::filesystem::current_path(dir);
     prevDir = temp;
-    return "Switched Dir";
+    return 0;
   } catch (const std::exception &e) {
-    return e.what();
+    printError(e.what());
+    return 1;
   }
 }
-
-int runBinary(const Command &command) {
-  int fd[2];
-  pipe(fd);
+int runBinary(const ParsedCommand &parsed) {
   pid_t pid = fork();
   if (pid == -1) {
-    printError("fork failed");
-    close(fd[1]);
-    close(fd[0]);
+    printError("Fork Failed");
     return 1;
   }
 
-  if (pid > 0) { // parent
-    int status = 0;
-
-    if (shouldSave) {
-      close(fd[1]);
-      char buffer[4096];
-      ssize_t bytesRead;
-
-      close(fd[0]);
-      waitpid(pid, &status, 0);
-
-      if (WIFEXITED(status)) {
-        if (WEXITSTATUS(status))
-          return 1;
-        return 0;
+  if (pid == 0) { // child
+    signal(SIGINT, SIG_DFL);
+    if (!parsed.inputFile.empty()) {
+      int inFd = openInputFile(parsed.inputFile);
+      if (inFd == -1) {
+        exit(EXIT_FAILURE);
       }
-      return 1;
+      if (dup2(inFd, STDIN_FILENO) == -1) {
+        printError("dup2 failed on stdin");
+        close(inFd);
+        exit(EXIT_FAILURE);
+      }
+      close(inFd);
     }
-    waitpid(pid, &status, 0);
-    close(fd[1]);
-    close(fd[0]);
 
-    if (WIFEXITED(status)) {
-      if (WEXITSTATUS(status))
-        return 1;
-      return 0;
+    if (!parsed.outputFile.empty()) {
+      int outFd = openOutputFile(parsed.outputFile, parsed.appendMode);
+      if (outFd == -1) {
+        exit(EXIT_FAILURE);
+      }
+      if (dup2(outFd, STDOUT_FILENO) == -1) {
+        printError("dup2 failed on stdout");
+        close(outFd);
+        exit(EXIT_FAILURE);
+      }
+      close(outFd);
     }
-  }
 
-  if (pid == 0) {            // child
-    signal(SIGINT, SIG_DFL); // Kill the process not the shell
     std::vector<char *> args;
-
-    for (const auto &arg : command) {
+    args.reserve(parsed.args.size() + 1);
+    for (const auto &arg : parsed.args) {
       args.emplace_back(const_cast<char *>(arg.c_str()));
     }
     args.emplace_back(nullptr);
-    if (shouldSave) {
-
-      close(fd[0]);
-      dup2(fd[1], STDOUT_FILENO);
-
-      close(fd[1]);
-      execvp(args[0], args.data());
-
-      printError("Command not found: " + command[0]);
-      exit(EXIT_FAILURE);
-    }
 
     execvp(args[0], args.data());
 
-    printError("Command not found: " + command[0]);
+    printError("Command not found: " + parsed.args[0]);
     exit(EXIT_FAILURE);
+  }
+
+  // parent
+  int status = 0;
+  if (waitpid(pid, &status, 0) == -1) {
+    printError("waitpid failed");
+    return 1;
+  }
+
+  if (WIFEXITED(status)) {
+    return WEXITSTATUS(status);
   }
   return 1;
 }
 
-int writeToFile(const std::string &FileName, bool appendMode) {
+int runBuiltin(Command &command) {
+  const auto &commandType = command[0];
+  static Directory prevDir;
 
-  std::ofstream outputFile;
-  if (appendMode) {
-    outputFile.open(FileName, std::ios::app);
-  } else {
-    outputFile.open(FileName);
+  if (commandType == "cd") {
+    if (command.size() == 1) {
+      return cd(home.string(), prevDir);
+    }
+    if (command[1] == "-") {
+      if (prevDir.empty()) {
+        printError("No previous directory found");
+        return 1;
+      }
+      std::cout << prevDir << std::endl;
+      return cd(prevDir, prevDir);
+    }
+    if (command[1].starts_with('~')) {
+      command[1].replace(0, 1, home.string());
+    }
+    return cd(command[1], prevDir);
   }
 
-  if (!outputFile.is_open()) {
-    printError("Error opening file: " + FileName);
-    return 1;
+  if (commandType == "history") {
+    std::ifstream historyFile(historyPath);
+    if (!historyFile.is_open()) {
+      printError("Error opening history file");
+      return 1;
+    }
+    std::string line;
+    while (std::getline(historyFile, line)) {
+      std::cout << line << '\n';
+    }
+    std::cout.flush();
+    return 0;
   }
 
-  outputFile.close();
-  return 0;
+  if (commandType == "pwd") {
+    std::cout << std::filesystem::current_path().string() << std::endl;
+    return 0;
+  }
+
+  if (commandType == "exit") {
+    std::cout << "You typed exit\nByee!" << std::endl;
+    exit(0);
+  }
+
+  return 1;
 }
 } // namespace ShellCommands
 
@@ -130,80 +171,49 @@ int executeCommand(ParsedCommand &parsed) {
     return 1;
   }
 
-  if (!parsed.inputFile.empty()) {
-    printError("Input redirection (<) isnt supported yet");
-    return 1;
-  }
-
   if (parsed.args.empty()) {
     printError("Please Enter a command");
     return 1;
   }
 
-  // only save the output if we have to write it to a file
-  shouldSave = !parsed.outputFile.empty();
-  Command &command = parsed.args;
+  const auto &cmd = parsed.args[0];
+  bool isBuiltin =
+      (cmd == "cd" || cmd == "history" || cmd == "pwd" || cmd == "exit");
 
-  auto commandType = command[0];
-  static Directory prevDir;
+  if (!isBuiltin) {
+    return ShellCommands::runBinary(parsed);
+  }
 
-  if (commandType == "cd") {
-    if (command.size() == 1) {
-      if (prevDir.empty()) {
-        printError("No Prev directory Found");
-        return 1;
-      }
-      std::string result = ShellCommands::cd(prevDir, prevDir);
-      if (result != "Switched Dir") {
-        printError(result);
-        return 1;
-      }
-      std::cout << result;
-      return 0;
-    }
-
-    std::string result = ShellCommands::cd(command[1], prevDir);
-    if (result != "Switched Dir") {
-      printError(result);
+  int savedStdout = -1;
+  if (!parsed.outputFile.empty()) {
+    savedStdout = dup(STDOUT_FILENO);
+    if (savedStdout == -1) {
+      printError("dup failed");
       return 1;
     }
 
-    return 0;
-  }
-
-  else if (commandType == "history") {
-    std::ifstream historyFile(historyPath);
-    if (!historyFile.is_open()) {
-      printError("Error opening history file");
+    int outFd = openOutputFile(parsed.outputFile, parsed.appendMode);
+    if (outFd == -1) {
+      close(savedStdout);
       return 1;
     }
-    std::string line;
-    while (std::getline(historyFile, line)) {
-      std::cout << line << std::endl;
+
+    if (dup2(outFd, STDOUT_FILENO) == -1) {
+      printError("dup2 failed");
+      close(outFd);
+      close(savedStdout);
+      return 1;
     }
-    return 0;
-  } else if (commandType == "pwd") {
-    if (shouldSave) {
-    } else {
-      std::cout << std::filesystem::current_path().string() << std::endl;
-    }
-    wasSuccessfull = false;
+    close(outFd);
   }
 
-  else if (commandType == "exit") {
-    std::cout << "You typed exit\nByee!" << std::endl;
-    exit(0);
+  int result = ShellCommands::runBuiltin(parsed.args);
+
+  if (savedStdout != -1) {
+    std::cout.flush();
+    dup2(savedStdout, STDOUT_FILENO);
+    close(savedStdout);
   }
 
-  else {
-    wasSuccessfull = ShellCommands::runBinary(command);
-  }
-
-  if (shouldSave) {
-    return ShellCommands::writeToFile(parsed.outputFile, parsed.appendMode);
-  }
-
-  if (!wasSuccessfull)
-    return 0;
-  return 1;
+  return result;
 }
