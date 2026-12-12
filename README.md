@@ -39,28 +39,15 @@ graph TD
 
 ---
 
-## Building & Installation
+## Quick Start (macOS)
 
-### Requirements
-
-- C++20 compliant compiler (Clang 16+, GCC 13+, or Apple Clang)
-- CMake 3.23+
+Download and run the latest release (macOS 13.3+, Intel or Apple Silicon):
 
 ```bash
-git clone https://github.com/Chetan-boi/ChSh.git
-cd ChSh
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-```
-
-Run the binary:
-
-```bash
-./build/ChSh
+curl -L https://github.com/Chetan-boi/ChSh/releases/latest/download/chsh-macos.tar.gz | tar xz && ./ChSh
 ```
 
 ---
-
 ## Examples
 
 <!-- check history -->
