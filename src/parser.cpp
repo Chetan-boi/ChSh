@@ -1,4 +1,5 @@
 #include "parser.hpp"
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -15,7 +16,15 @@ ParsedCommand parse(const std::vector<std::string> &tokens) {
     const std::string &token = tokens[i];
 
     if (token == "|") {
-      cmd.error = "Pipes arent supported yet";
+      if (cmd.args.empty()) {
+        cmd.error = "Expected command Can not start with | ";
+        return cmd;
+      }
+      std::vector<std::string> rest(tokens.begin() + i + 1, tokens.end());
+
+      cmd.next = std::make_shared<ParsedCommand>(parse(rest));
+
+      cmd.error = cmd.next->error;
       return cmd;
     }
 

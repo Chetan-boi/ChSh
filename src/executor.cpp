@@ -48,6 +48,48 @@ int cd(const Directory &dir, Directory &prevDir) {
     return 1;
   }
 }
+
+void runChild(const ParsedCommand &parsed) {
+  signal(SIGINT, SIG_DFL);
+  if (!parsed.inputFile.empty()) {
+    int inFd = openInputFile(parsed.inputFile);
+    if (inFd == -1) {
+      exit(EXIT_FAILURE);
+    }
+    if (dup2(inFd, STDIN_FILENO) == -1) {
+      printError("dup2 failed on stdin");
+      close(inFd);
+      exit(EXIT_FAILURE);
+    }
+    close(inFd);
+  }
+
+  if (!parsed.outputFile.empty()) {
+    int outFd = openOutputFile(parsed.outputFile, parsed.appendMode);
+    if (outFd == -1) {
+      exit(EXIT_FAILURE);
+    }
+    if (dup2(outFd, STDOUT_FILENO) == -1) {
+      printError("dup2 failed on stdout");
+      close(outFd);
+      exit(EXIT_FAILURE);
+    }
+    close(outFd);
+  }
+
+  std::vector<char *> args;
+  args.reserve(parsed.args.size() + 1);
+  for (const auto &arg : parsed.args) {
+    args.emplace_back(const_cast<char *>(arg.c_str()));
+  }
+  args.emplace_back(nullptr);
+
+  execvp(args[0], args.data());
+
+  printError("Command not found: " + parsed.args[0]);
+  exit(127);
+}
+
 int runBinary(const ParsedCommand &parsed) {
   pid_t pid = fork();
   if (pid == -1) {
@@ -55,45 +97,8 @@ int runBinary(const ParsedCommand &parsed) {
     return 1;
   }
 
-  if (pid == 0) { // child
-    signal(SIGINT, SIG_DFL);
-    if (!parsed.inputFile.empty()) {
-      int inFd = openInputFile(parsed.inputFile);
-      if (inFd == -1) {
-        exit(EXIT_FAILURE);
-      }
-      if (dup2(inFd, STDIN_FILENO) == -1) {
-        printError("dup2 failed on stdin");
-        close(inFd);
-        exit(EXIT_FAILURE);
-      }
-      close(inFd);
-    }
-
-    if (!parsed.outputFile.empty()) {
-      int outFd = openOutputFile(parsed.outputFile, parsed.appendMode);
-      if (outFd == -1) {
-        exit(EXIT_FAILURE);
-      }
-      if (dup2(outFd, STDOUT_FILENO) == -1) {
-        printError("dup2 failed on stdout");
-        close(outFd);
-        exit(EXIT_FAILURE);
-      }
-      close(outFd);
-    }
-
-    std::vector<char *> args;
-    args.reserve(parsed.args.size() + 1);
-    for (const auto &arg : parsed.args) {
-      args.emplace_back(const_cast<char *>(arg.c_str()));
-    }
-    args.emplace_back(nullptr);
-
-    execvp(args[0], args.data());
-
-    printError("Command not found: " + parsed.args[0]);
-    exit(127);
+  if (pid == 0) {
+    runChild(parsed);
   }
 
   // parent
@@ -107,6 +112,29 @@ int runBinary(const ParsedCommand &parsed) {
     return WEXITSTATUS(status);
   }
   return 1;
+}
+
+int runPipe(const ParsedCommand &left, const ParsedCommand &right) {
+  int fds[2];
+  if (pipe(fds) == -1) {
+    printError("Pipe Failed");
+    return 1;
+  }
+  pid_t leftPid = fork();
+  if (leftPid == 0) {
+    // TODO: dup2 so STDOUT_FILENO goes into the write end
+    // TODO: close both fds
+    // TODO: runChild(left)
+  }
+
+  pid_t rightPid = fork();
+  if (rightPid == 0) {
+    // TODO: but STDIN_FILENO comes from the read end, and run right
+  }
+
+  // TODO: parent: close both fds, or cat waits forever
+  // TODO: waitpid for leftPid, then rightPid
+  // TODO: return the right command's exit code, like runBinary does
 }
 
 int runBuiltin(Command &command) {
@@ -160,7 +188,6 @@ int runBuiltin(Command &command) {
 } // namespace ShellCommands
 
 int executeCommand(ParsedCommand &parsed) {
-
   if (!parsed.error.empty()) {
     printError(parsed.error);
     return 1;
@@ -169,6 +196,10 @@ int executeCommand(ParsedCommand &parsed) {
   if (parsed.args.empty()) {
     printError("Please Enter a command");
     return 1;
+  }
+
+  if (parsed.next) {
+    return ShellCommands::runPipe(parsed, *parsed.next);
   }
 
   const auto &cmd = parsed.args[0];
