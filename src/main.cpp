@@ -31,7 +31,7 @@ std::string parsedToString(std::vector<std::string> args) {
       prevCommandStatus = false;
       outFile << parsedToString(tokens) << std::endl;
       outFile.flush();
-    } else if (commandStatus == 1) {
+    } else {
       prevCommandStatus = true;
     }
 

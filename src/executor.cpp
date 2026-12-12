@@ -16,11 +16,6 @@
 
 using Command = std::vector<std::string>;
 
-// TODO: DO THIS
-// FIXME: Do THAT
-// NOTE: PEAK
-// HACK: HACKEDD
-
 using Directory = std::string;
 
 namespace {
@@ -98,7 +93,7 @@ int runBinary(const ParsedCommand &parsed) {
     execvp(args[0], args.data());
 
     printError("Command not found: " + parsed.args[0]);
-    exit(EXIT_FAILURE);
+    exit(127);
   }
 
   // parent
