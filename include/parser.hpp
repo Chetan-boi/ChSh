@@ -13,3 +13,5 @@ struct ParsedCommand {
   std::string error; // empty = no error
   std::shared_ptr<ParsedCommand> next;
 };
+
+ParsedCommand parse(const std::vector<std::string> &tokens);
