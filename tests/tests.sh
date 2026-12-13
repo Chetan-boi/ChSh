@@ -20,6 +20,15 @@ check_status() {
     fi
 }
 
+# $1 = name, $2 = what to type, $3 = what should be in chsh.txt
+run_test() {
+    > chsh.txt
+    echo "$2" | "$curr_folder/build/ChSh" > /dev/null 2>&1
+    printf "$3" > expected.txt
+
+    check_status "$1"
+}
+
 # > redirection
 printf 'echo "HELLO MY NAME IS CHETAN" > chsh.txt' | "$curr_folder/build/ChSh" > /dev/null 2>&1 
 echo "HELLO MY NAME IS CHETAN" > expected.txt
@@ -52,6 +61,17 @@ printf 'echo ~bob > chsh.txt' | "$curr_folder/build/ChSh" > /dev/null 2>&1
 echo "~bob" > expected.txt
 
 check_status "tilde-name stays as is"
+
+# pipes
+run_test "three pipes" 'echo hi | cat | cat | cat > chsh.txt' 'hi\n'
+
+# ; && ||
+run_test "; runs both" 'echo a >> chsh.txt ; echo b >> chsh.txt' 'a\nb\n'
+run_test "&& after success" 'true && echo yes >> chsh.txt' 'yes\n'
+run_test "&& after a fail" 'false && echo no >> chsh.txt' ''
+run_test "|| after a fail" 'false || echo yes >> chsh.txt' 'yes\n'
+run_test "|| after success" 'true || echo no >> chsh.txt' ''
+run_test "pipe then &&" 'echo a | cat >> chsh.txt && echo b >> chsh.txt' 'a\nb\n'
 
 printf 'Total  test cases : %s\nPassed : %s\nFailed : %s\n' $((passed+failed)) $passed $failed
 

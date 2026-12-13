@@ -5,7 +5,8 @@
 
 // true if s is one of the shell operators
 bool isOperator(const std::string &s) {
-  return s == ">" || s == ">>" || s == "<" || s == "|";
+  return s == ">" || s == ">>" || s == "<" || s == "|" || s == ";" ||
+         s == "&&" || s == "||";
 }
 
 ParsedCommand parse(const std::vector<std::string> &tokens) {

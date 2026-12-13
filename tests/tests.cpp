@@ -103,7 +103,37 @@ TEST_CASE("pipe with a missing side is an error") {
     CHECK_FALSE(parse({"echo","hi","|"}).error.empty());
 }
 
+TEST_CASE("&& || ; set op and next") {
+    ParsedCommand ans = parse({"ls","&&","pwd"});
+    CHECK(ans.op == Op::And);
+    REQUIRE(ans.next != nullptr);
+    CHECK(ans.next->args == std::vector<std::string>{"pwd"});
+
+    CHECK(parse({"ls","||","pwd"}).op == Op::Or);
+    CHECK(parse({"ls",";","pwd"}).op == Op::Semi);
+    CHECK(parse({"ls"}).op == Op::None);
+}
+
+TEST_CASE("; at the end is fine but && and || are not") {
+    CHECK(parse({"echo","hi",";"}).error.empty());
+    CHECK_FALSE(parse({"echo","hi","&&"}).error.empty());
+    CHECK_FALSE(parse({"echo","hi","||"}).error.empty());
+}
+
+TEST_CASE("> ; is an error") {
+    // zsh says: parse error near `;'
+    CHECK_FALSE(parse({"echo","hi",">",";"}).error.empty());
+}
+
 // ---- 5. combinations ----
+
+TEST_CASE("pipe then &&") {
+    ParsedCommand ans = parse({"ls","|","wc","&&","pwd"});
+
+    CHECK(ans.op == Op::Pipe);
+    REQUIRE(ans.next != nullptr);
+    CHECK(ans.next->op == Op::And);
+}
 
 TEST_CASE("input and output redirection together") {
     std::vector<std::string> test = {"sort","<","in.txt",">","out.txt"};
