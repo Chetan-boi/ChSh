@@ -61,6 +61,19 @@ std::vector<std::string> getInput(bool prevCommandStatus) {
       continue;
     }
 
+    if (c == '$') {
+      std::string name;
+      while (std::isalnum(enteredCommand[i + 1])) {
+        name += enteredCommand[i + 1];
+        i++;
+      }
+
+      const char *value = getenv(name.c_str());
+      if (value != nullptr)
+        readWord += value;
+      continue;
+    }
+
     if (!isQuote && ops.find(c) != std::string_view::npos) {
       if (!readWord.empty()) {
         command.emplace_back(readWord);

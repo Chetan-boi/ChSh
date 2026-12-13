@@ -236,6 +236,24 @@ int runBuiltin(Command &command) {
     return 0;
   }
 
+  if (commandType == "export") {
+    if (command.size() < 2) {
+      printError("Usage: export NAME=value");
+      return 1;
+    }
+
+    const std::string &text = command[1]; // name=chetan
+    std::size_t pos = text.find("=");
+    if (pos == std::string_view::npos || pos == 0) {
+      printError("Usage: export NAME=value");
+      return 1;
+    }
+    std::string name = text.substr(0, pos);
+    std::string value = text.substr(pos + 1);
+    setenv(name.c_str(), value.c_str(), 1);
+    return 0;
+  }
+
   if (commandType == "exit") {
     std::cout << "You typed exit\nByee!" << std::endl;
     exit(0);
@@ -263,8 +281,8 @@ int executeCommand(ParsedCommand &parsed, Op before, int status) {
     return status;
 
   std::string_view cmd = parsed.args[0];
-  bool isBuiltin =
-      (cmd == "cd" || cmd == "history" || cmd == "pwd" || cmd == "exit");
+  bool isBuiltin = (cmd == "cd" || cmd == "history" || cmd == "pwd" ||
+                    cmd == "exit" || cmd == "export");
 
   if (parsed.op == Op::Pipe) {
     status = ShellCommands::runPipe(parsed);
