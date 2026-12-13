@@ -17,7 +17,10 @@ ParsedCommand parse(const std::vector<std::string> &tokens) {
 
     if (token == "|") {
       if (cmd.args.empty()) {
-        cmd.error = "Expected command Can not start with | ";
+        cmd.error = "Expected a command before |";
+        return cmd;
+      } else if (i + 1 >= tokens.size()) {
+        cmd.error = "Expected a command after | ";
         return cmd;
       }
       std::vector<std::string> rest(tokens.begin() + i + 1, tokens.end());

@@ -120,21 +120,60 @@ int runPipe(const ParsedCommand &left, const ParsedCommand &right) {
     printError("Pipe Failed");
     return 1;
   }
+
+  // LEFT CHILD: output goes into the pipe
   pid_t leftPid = fork();
+  if (leftPid == -1) {
+    printError("Fork Failed");
+    close(fds[0]);
+    close(fds[1]);
+    return 1;
+  }
   if (leftPid == 0) {
-    // TODO: dup2 so STDOUT_FILENO goes into the write end
-    // TODO: close both fds
-    // TODO: runChild(left)
+    if (dup2(fds[1], STDOUT_FILENO) == -1) {
+      printError("dup2 Failed");
+      _exit(1);
+    }
+    close(fds[0]);
+    close(fds[1]);
+    runChild(left);
   }
 
+  // RIGHT CHILD: input comes from the pipe
   pid_t rightPid = fork();
+  if (rightPid == -1) {
+    printError("Fork Failed");
+    close(fds[0]);
+    close(fds[1]);
+    waitpid(leftPid, nullptr, 0);
+    return 1;
+  }
   if (rightPid == 0) {
-    // TODO: but STDIN_FILENO comes from the read end, and run right
+    if (dup2(fds[0], STDIN_FILENO) == -1) {
+      printError("dup2 Failed");
+      _exit(1);
+    }
+    close(fds[0]);
+    close(fds[1]);
+    runChild(right);
   }
 
-  // TODO: parent: close both fds, or cat waits forever
-  // TODO: waitpid for leftPid, then rightPid
-  // TODO: return the right command's exit code, like runBinary does
+  // PARENT: close both ends, or the right side waits forever
+  close(fds[0]);
+  close(fds[1]);
+
+  int leftStatus = 0;
+  int rightStatus = 0;
+  waitpid(leftPid, &leftStatus, 0);
+  waitpid(rightPid, &rightStatus, 0);
+
+  if (WIFEXITED(rightStatus)) {
+    return WEXITSTATUS(rightStatus);
+  }
+  if (WIFSIGNALED(rightStatus)) {
+    return 128 + WTERMSIG(rightStatus);
+  }
+  return 1;
 }
 
 int runBuiltin(Command &command) {

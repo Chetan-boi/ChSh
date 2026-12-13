@@ -88,11 +88,19 @@ TEST_CASE("> followed by another > is an error") {
     CHECK_FALSE(ans.error.empty());
 }
 
-TEST_CASE("pipes arent supported yet") {
+TEST_CASE("pipe links to the next command") {
     std::vector<std::string> test = {"ls","|","wc"};
     ParsedCommand ans = parse(test);
 
-    CHECK_FALSE(ans.error.empty());
+    CHECK(ans.error.empty());
+    CHECK(ans.args == std::vector<std::string>{"ls"});
+    REQUIRE(ans.next != nullptr);
+    CHECK(ans.next->args == std::vector<std::string>{"wc"});
+}
+
+TEST_CASE("pipe with a missing side is an error") {
+    CHECK_FALSE(parse({"|","cat"}).error.empty());
+    CHECK_FALSE(parse({"echo","hi","|"}).error.empty());
 }
 
 // ---- 5. combinations ----
