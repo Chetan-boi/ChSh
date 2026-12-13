@@ -9,13 +9,13 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
 
 using Command = std::vector<std::string>;
-
 using Directory = std::string;
 
 namespace {
@@ -121,7 +121,7 @@ int runPipe(const ParsedCommand &first) {
 
   for (const ParsedCommand *cmd = &first; cmd != nullptr;
        cmd = cmd->next.get()) {
-    bool hasNext = cmd->next != nullptr;
+    bool hasNext = cmd->op == Op::Pipe;
     int fds[2] = {-1, -1};
 
     if (hasNext && pipe(fds) == -1) {
@@ -168,6 +168,8 @@ int runPipe(const ParsedCommand &first) {
     if (hasNext) {
       close(fds[1]);
       prevRead = fds[0];
+    } else {
+      break;
     }
   }
 
@@ -243,7 +245,7 @@ int runBuiltin(Command &command) {
 }
 } // namespace ShellCommands
 
-int executeCommand(ParsedCommand &parsed) {
+int executeCommand(ParsedCommand &parsed, Op before, int status) {
   if (!parsed.error.empty()) {
     printError(parsed.error);
     return 1;
@@ -254,48 +256,60 @@ int executeCommand(ParsedCommand &parsed) {
     return 1;
   }
 
-  if (parsed.next) {
-    return ShellCommands::runPipe(parsed);
-  }
+  bool skip =
+      (before == Op::And && status != 0) || (before == Op::Or && status == 0);
 
-  const auto &cmd = parsed.args[0];
+  if (skip)
+    return status;
+
+  std::string_view cmd = parsed.args[0];
   bool isBuiltin =
       (cmd == "cd" || cmd == "history" || cmd == "pwd" || cmd == "exit");
 
-  if (!isBuiltin) {
-    return ShellCommands::runBinary(parsed);
-  }
+  if (parsed.op == Op::Pipe) {
+    status = ShellCommands::runPipe(parsed);
+  } else if (!isBuiltin) {
+    status = ShellCommands::runBinary(parsed);
+  } else {
+    int savedStdout = -1;
+    if (!parsed.outputFile.empty()) {
+      savedStdout = dup(STDOUT_FILENO);
+      if (savedStdout == -1) {
+        printError("dup failed");
+        return 1;
+      }
 
-  int savedStdout = -1;
-  if (!parsed.outputFile.empty()) {
-    savedStdout = dup(STDOUT_FILENO);
-    if (savedStdout == -1) {
-      printError("dup failed");
-      return 1;
-    }
+      int outFd = openOutputFile(parsed.outputFile, parsed.appendMode);
+      if (outFd == -1) {
+        close(savedStdout);
+        return 1;
+      }
 
-    int outFd = openOutputFile(parsed.outputFile, parsed.appendMode);
-    if (outFd == -1) {
-      close(savedStdout);
-      return 1;
-    }
-
-    if (dup2(outFd, STDOUT_FILENO) == -1) {
-      printError("dup2 failed");
+      if (dup2(outFd, STDOUT_FILENO) == -1) {
+        printError("dup2 failed");
+        close(outFd);
+        close(savedStdout);
+        return 1;
+      }
       close(outFd);
-      close(savedStdout);
-      return 1;
     }
-    close(outFd);
+
+    status = ShellCommands::runBuiltin(parsed.args);
+
+    if (savedStdout != -1) {
+      std::cout.flush();
+      dup2(savedStdout, STDOUT_FILENO);
+      close(savedStdout);
+    }
   }
 
-  int result = ShellCommands::runBuiltin(parsed.args);
+  ParsedCommand *last = &parsed;
 
-  if (savedStdout != -1) {
-    std::cout.flush();
-    dup2(savedStdout, STDOUT_FILENO);
-    close(savedStdout);
-  }
+  // runPipe already runs a | b | c till c so, u match
+  while (last->op == Op::Pipe)
+    last = last->next.get();
 
-  return result;
+  if (!last->next)
+    return status;
+  return executeCommand(*last->next, last->op, status);
 }

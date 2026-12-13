@@ -3,9 +3,12 @@
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <vector>
 // #include <optional>
 // #include <sstream>
+
+constexpr std::string_view ops = "<>|;&";
 
 std::ostream &operator<<(std::ostream &out,
                          const std::vector<std::string> &arr) {
@@ -36,7 +39,6 @@ std::vector<std::string> getInput(bool prevCommandStatus) {
 
   std::string enteredCommand;
   if (!std::getline(std::cin, enteredCommand)) {
-    // check for EOF
     if (std::cin.eof()) {
       std::cout << "\n\n";
       std::exit(0);
@@ -46,7 +48,7 @@ std::vector<std::string> getInput(bool prevCommandStatus) {
   }
 
   std::string readWord;
-  std::vector<std::string> parsedCommand;
+  std::vector<std::string> command;
   bool isQuote = false;
   for (std::size_t i{}; i < enteredCommand.length() + 1; i++) {
     char c = enteredCommand[i];
@@ -59,24 +61,29 @@ std::vector<std::string> getInput(bool prevCommandStatus) {
       continue;
     }
 
-    if ((c == '<' || c == '>' || c == '|') && !isQuote) {
+    if (!isQuote && ops.find(c) != std::string_view::npos) {
       if (!readWord.empty()) {
-        parsedCommand.emplace_back(readWord);
+        command.emplace_back(readWord);
         readWord = "";
       }
       if (c == '>' && enteredCommand[i + 1] == '>') {
-        parsedCommand.emplace_back(">>");
+        command.emplace_back(">>");
+        i++;
+      } else if (c == '|' && enteredCommand[i + 1] == '|') {
+        command.emplace_back("||");
+        i++;
+      } else if (c == '&' && enteredCommand[i + 1] == '&') {
+        command.emplace_back("&&");
         i++;
       } else {
-        parsedCommand.emplace_back(std::string(1, c));
+        command.emplace_back(std::string(1, c));
       }
-
       continue;
     }
 
     if ((c == ' ' || c == '\0') && !isQuote) {
       if (!readWord.empty()) {
-        parsedCommand.emplace_back(readWord);
+        command.emplace_back(readWord);
         readWord = "";
       }
       continue;
@@ -90,5 +97,5 @@ std::vector<std::string> getInput(bool prevCommandStatus) {
     readWord += c;
   }
 
-  return parsedCommand;
+  return command;
 }

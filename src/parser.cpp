@@ -14,12 +14,13 @@ ParsedCommand parse(const std::vector<std::string> &tokens) {
   for (std::size_t i = 0; i < tokens.size(); i++) {
     const std::string &token = tokens[i];
 
-    if (token == "|") {
+    if (token == "|" || token == "&&" || token == "||" || token == ";") {
       if (cmd.args.empty()) {
-        cmd.error = "Expected a command before |";
+        cmd.error = "Expected a command before " + token;
         return cmd;
       } else if (i + 1 >= tokens.size()) {
-        cmd.error = "Expected a command after | ";
+        if (token != ";")
+          cmd.error = "Expected a command after " + token;
         return cmd;
       }
       std::vector<std::string> rest(tokens.begin() + i + 1, tokens.end());
@@ -27,10 +28,20 @@ ParsedCommand parse(const std::vector<std::string> &tokens) {
       cmd.next = std::make_shared<ParsedCommand>(parse(rest));
 
       cmd.error = cmd.next->error;
+
+      if (token == "|")
+        cmd.op = Op::Pipe;
+      else if (token == "&&")
+        cmd.op = Op::And;
+      else if (token == "||")
+        cmd.op = Op::Or;
+      else
+        cmd.op = Op::Semi;
+
       return cmd;
     }
 
-    if (isOperator(token)) { // >, >> or < (| already returned above)
+    if (isOperator(token)) { // >, >> or <
       // the next token is the file name
       if (i + 1 >= tokens.size()) {
         cmd.error = "Expected a file name after " + token;
@@ -39,7 +50,6 @@ ParsedCommand parse(const std::vector<std::string> &tokens) {
 
       const std::string &fileName = tokens[i + 1];
 
-      // "echo hi > >" -> a file can't be named after an operator
       if (isOperator(fileName)) {
         cmd.error = "Parse error near " + fileName;
         return cmd;

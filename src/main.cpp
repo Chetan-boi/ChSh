@@ -18,8 +18,8 @@ std::string parsedToString(std::vector<std::string> args) {
 
 [[noreturn]] int main() {
   bool prevCommandStatus = false;
-  std::ofstream outFile;
-  outFile.open(historyPath, std::ios::app);
+  std::ofstream historyFile;
+  historyFile.open(historyPath, std::ios::app);
   signal(SIGINT, SIG_IGN); // Ignore SIGINT
   while (true) {
     std::vector<std::string> tokens = getInput(prevCommandStatus); // lexer
@@ -29,8 +29,8 @@ std::string parsedToString(std::vector<std::string> args) {
 
     if (commandStatus == 0) {
       prevCommandStatus = false;
-      outFile << parsedToString(tokens) << std::endl;
-      outFile.flush();
+      historyFile << parsedToString(tokens) << std::endl;
+      historyFile.flush();
     } else {
       prevCommandStatus = true;
     }

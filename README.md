@@ -8,6 +8,7 @@
 
 - **Process Execution:** Forks and executes external binaries via `execvp` with parent-process signal and exit-status monitoring.
 - **I/O Redirection:** Truncating (`>`) and appending (`>>`) output redirection handled via `dup2`.
+- **Pipes:** Chain any number of commands, e.g. `cat log.txt | grep "ERRORS" > errors.txt`.
 - **Quote-Aware Parsing:** Tokenizer preserves arguments enclosed in double quotes (e.g., `"hello world"`).
 - **Built-ins:**
   - `cd <path>`: Directory navigation (supports `~` and `-`).
