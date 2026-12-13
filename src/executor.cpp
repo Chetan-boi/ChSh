@@ -114,64 +114,81 @@ int runBinary(const ParsedCommand &parsed) {
   return 1;
 }
 
-int runPipe(const ParsedCommand &left, const ParsedCommand &right) {
-  int fds[2];
-  if (pipe(fds) == -1) {
-    printError("Pipe Failed");
-    return 1;
-  }
+int runPipe(const ParsedCommand &first) {
+  std::vector<pid_t> pids;
+  int prevRead = -1;
+  bool failed = false;
 
-  // LEFT CHILD: output goes into the pipe
-  pid_t leftPid = fork();
-  if (leftPid == -1) {
-    printError("Fork Failed");
-    close(fds[0]);
-    close(fds[1]);
-    return 1;
-  }
-  if (leftPid == 0) {
-    if (dup2(fds[1], STDOUT_FILENO) == -1) {
-      printError("dup2 Failed");
-      _exit(1);
+  for (const ParsedCommand *cmd = &first; cmd != nullptr;
+       cmd = cmd->next.get()) {
+    bool hasNext = cmd->next != nullptr;
+    int fds[2] = {-1, -1};
+
+    if (hasNext && pipe(fds) == -1) {
+      printError("Pipe Failed");
+      failed = true;
+      break;
     }
-    close(fds[0]);
-    close(fds[1]);
-    runChild(left);
+
+    pid_t pid = fork();
+    if (pid == -1) {
+      printError("Fork Failed");
+      if (hasNext) {
+        close(fds[0]);
+        close(fds[1]);
+      }
+      failed = true;
+      break;
+    }
+
+    if (pid == 0) {
+      if (prevRead != -1) {
+        if (dup2(prevRead, STDIN_FILENO) == -1) {
+          printError("dup2 Failed");
+          _exit(1);
+        }
+        close(prevRead);
+      }
+      if (hasNext) {
+        if (dup2(fds[1], STDOUT_FILENO) == -1) {
+          printError("dup2 Failed");
+          _exit(1);
+        }
+        close(fds[0]);
+        close(fds[1]);
+      }
+      runChild(*cmd);
+    }
+
+    pids.push_back(pid);
+    if (prevRead != -1) {
+      close(prevRead);
+      prevRead = -1;
+    }
+    if (hasNext) {
+      close(fds[1]);
+      prevRead = fds[0];
+    }
   }
 
-  // RIGHT CHILD: input comes from the pipe
-  pid_t rightPid = fork();
-  if (rightPid == -1) {
-    printError("Fork Failed");
-    close(fds[0]);
-    close(fds[1]);
-    waitpid(leftPid, nullptr, 0);
+  if (prevRead != -1) {
+    close(prevRead);
+  }
+
+  int status = 0;
+  for (pid_t pid : pids) {
+    waitpid(pid, &status, 0);
+  }
+
+  if (failed) {
     return 1;
   }
-  if (rightPid == 0) {
-    if (dup2(fds[0], STDIN_FILENO) == -1) {
-      printError("dup2 Failed");
-      _exit(1);
-    }
-    close(fds[0]);
-    close(fds[1]);
-    runChild(right);
+
+  if (WIFEXITED(status)) {
+    return WEXITSTATUS(status);
   }
-
-  // PARENT: close both ends, or the right side waits forever
-  close(fds[0]);
-  close(fds[1]);
-
-  int leftStatus = 0;
-  int rightStatus = 0;
-  waitpid(leftPid, &leftStatus, 0);
-  waitpid(rightPid, &rightStatus, 0);
-
-  if (WIFEXITED(rightStatus)) {
-    return WEXITSTATUS(rightStatus);
-  }
-  if (WIFSIGNALED(rightStatus)) {
-    return 128 + WTERMSIG(rightStatus);
+  if (WIFSIGNALED(status)) {
+    return 128 + WTERMSIG(status);
   }
   return 1;
 }
@@ -238,7 +255,7 @@ int executeCommand(ParsedCommand &parsed) {
   }
 
   if (parsed.next) {
-    return ShellCommands::runPipe(parsed, *parsed.next);
+    return ShellCommands::runPipe(parsed);
   }
 
   const auto &cmd = parsed.args[0];

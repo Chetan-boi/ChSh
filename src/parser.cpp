@@ -8,7 +8,6 @@ bool isOperator(const std::string &s) {
   return s == ">" || s == ">>" || s == "<" || s == "|";
 }
 
-// [echo, hi, >, f.txt] -> args = [echo, hi], outputFile = f.txt
 ParsedCommand parse(const std::vector<std::string> &tokens) {
   ParsedCommand cmd;
 

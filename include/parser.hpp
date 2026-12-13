@@ -3,8 +3,11 @@
 #include <string>
 #include <vector>
 
-// "echo hi > f.txt" -> args = [echo, hi], outputFile = "f.txt", appendMode =
-// false
+// "cat app.log | grep 'ERROR' > errors.txt" -> args = [cat, app.log],
+// outputFile = None, appendMode = false
+
+// Next -> args = [grep, ERROR], outputFile = errors.txt, appendMode = false,
+// Next = None
 struct ParsedCommand {
   std::vector<std::string> args;
   std::string inputFile;
